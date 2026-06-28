@@ -1,0 +1,202 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hobby Curve Editor</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="grid-container">
+        <svg id="workspace" width="100%" height="100%" viewBox="0 0 850 500" preserveAspectRatio="xMidYMid meet">
+            <defs>
+                <pattern id="diagonalHatch" width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                    <line id="hatchLine" x1="0" y1="0" x2="0" y2="10" stroke="#000000" stroke-width="1" stroke-opacity="0.1" />
+                </pattern>
+            </defs>
+            <g id="grid"></g>
+            <g id="bbox-group"></g>
+            <g id="curves-group"></g>
+            <g id="points-group"></g>
+        </svg>
+    </div>
+
+    <div id="left-sidebar-area">
+        <div id="left-sidebar" class="glass-panel">
+            <div class="sidebar-header" style="display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; width:100%; position:relative;">
+                <span class="sidebar-header-title" style="display:block;">Library</span>
+                <div class="sidebar-header-actions" style="display:flex; align-items:center; gap:0.35rem;">
+                    <button id="btn-lib-import" class="icon-btn-text sidebar-action-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:16px; font-weight:bold;" title="Import library" aria-label="Import library">&#x2B06;&#xFE0E;</button>
+                    
+                    <input type="file" id="file-upload" accept=".tex" style="display: none;">
+                    
+                    <button id="btn-lib-export" class="icon-btn-text sidebar-action-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:16px; font-weight:bold;" title="Export library" aria-label="Export library">&#x2B07;&#xFE0E;</button>
+                    
+                    <button id="btn-lib-clear" class="icon-btn-text sidebar-action-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:14px;" title="Clear library" aria-label="Clear library">🗑</button>
+                    <button id="btn-lib-add" class="icon-btn-text sidebar-add-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:18px;" title="Create new tab" aria-label="Create new tab">+</button>
+                </div>
+            </div>
+            <div id="tabs-container" class="vertical-tabs-container">
+                </div>
+        </div>
+    </div>
+
+    <div class="top-right-container">
+        <div class="top-right-toolbar glass-panel" style="padding: 4px;">
+            <button id="btn-toggle-settings" class="icon-btn-text" title="Canvas Settings" style="width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 4px; font-size: 18px;">⚙</button>
+        </div>
+
+        <div id="settings-dropdown" class="glass-panel hidden">
+            <div class="settings-section">
+                <span class="settings-title">Bounding Box</span>
+                <div class="prop-row">
+                    <select id="ui-bbox-mode" class="minimal-select" style="flex-grow: 1;">
+                        <option value="off">Disabled</option>
+                        <option value="auto" selected>Auto-Box</option>
+                        <option value="max">Max-Box</option>
+                        <option value="manual">Manual</option>
+                    </select>
+                    <label>Pad: <input type="number" id="ui-bbox-pad" value="0" step="0.1"></label>
+                </div>
+            </div>
+            <div class="settings-section">
+                <span class="settings-title">Visual Transformation</span>
+                <label><input type="checkbox" id="ui-apply-scale" checked> Visual scaling active</label>
+                <div class="prop-row">
+                    <label>s: <input type="number" id="ui-scale" value="1" step="0.1"></label>
+                    <label>x: <input type="number" id="ui-xscale" value="1" step="0.1"></label>
+                    <label>y: <input type="number" id="ui-yscale" value="1" step="0.1"></label>
+                </div>
+            </div>
+            <div class="settings-section">
+                <span class="settings-title">Grid</span>
+                <div class="prop-row">
+                    <label><input type="checkbox" id="ui-snap-enabled"> Grid Snap</label>
+                    <label>Step: <input type="number" id="ui-snap-step" value="0.5" step="0.1"></label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <section class="toolbox top-toolbox" id="context-toolbox">
+        <ul>
+            <li class="label-item">Curve:</li>
+            <li class="button" title="Enable quick Hobby algorithm (approximate)" id="btn-is-quick">
+                <a href="#">
+                    <img src="img/tools/blank.svg" style="background-image: url('img/properties/quick.svg');" alt="Quick">
+                </a>
+            </li>
+            <li class="button" title="Close the curve (loop)" id="btn-is-closed">
+                <a href="#">
+                    <img src="img/tools/blank.svg" style="background-image: url('img/properties/closed.svg');" alt="Closed">
+                </a>
+            </li>
+            <li class="input-item" title="TikZ line thickness (standard or custom numeric value)"><label>Thickness: <input type="number" id="ui-line-width" placeholder="std" step="0.5"></label></li>
+            
+            <li class="separator">Separator</li>
+            
+            <li class="label-item">Point <span id="ui-point-label" style="color:#0e639c; margin-left:4px;">-</span>:</li>
+            <li class="input-group" title="Outgoing angle at this point">
+                <label for="ui-out-angle">Out:</label>
+                <input type="number" id="ui-out-angle" placeholder="auto">
+            </li>
+            <li class="button" title="Mirror incoming and outgoing angles" id="btn-sync-angles">
+                <a href="#">
+                    <img src="img/tools/blank.svg" style="background-image: url('img/tools/link.svg');" alt="Mirror/Link">
+                </a>
+            </li>
+            <li class="input-group" title="Incoming angle at this point">
+                <label for="ui-in-angle">In:</label>
+                <input type="number" id="ui-in-angle" placeholder="auto">
+            </li>
+            <li class="button" title="Split the curve at this point into separate segments" id="btn-split-curve">
+                <a href="#">
+                    <img src="img/tools/blank.svg" style="background-image: url('img/properties/split.svg');" alt="Split">
+                </a>
+            </li>
+            <li class="button" title="Toggle circular joint at split point" id="btn-connected">
+                <a href="#">
+                    <img src="img/tools/blank.svg" style="background-image: url('img/properties/connect.svg');" alt="Connect">
+                </a>
+            </li>
+            
+            <li class="separator">Separator</li>
+            <li class="button" title="Delete selected point (Alt+Click)" id="btn-delete-point">
+                <a href="#">
+                    <img src="img/tools/blank.svg" style="background-image: url('img/properties/trash.svg');" alt="Delete">
+                </a>
+            </li>
+            <li><button id="btn-deselect-curve" class="icon-btn-text danger" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; margin-left:6px; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); font-size:13px; line-height:1;" title="Deselect (Esc)" aria-label="Deselect">✕</button></li>
+        </ul>
+    </section>
+
+    <section class="toolbox" id="toolbox">
+        <ul>
+            <li class="button" title="Pan view"><a href="#" id="btn-mode-pan"><img src="img/tools/pan.svg" alt="Pan"></a></li>
+            <li class="button" title="Curve Tool (Draw curves)"><a href="#" id="btn-mode-edit"><img src="img/tools/line.svg" alt="Curve"></a></li>
+            <li class="separator">Separator</li>
+            <li class="button" title="Undo"><a href="#" id="btn-undo"><img src="img/tools/undo.svg" alt="Undo"></a></li>
+            <li class="button" title="Redo"><a href="#" id="btn-redo"><img src="img/tools/redo.svg" alt="Redo"></a></li>
+            <li class="separator">Separator</li>
+            <li class="button" title="Open Code"><a href="#" id="btn-open-code"><img src="img/tools/code.svg" alt="Code"></a></li>
+            <li class="button" title="Copy Diagram Permalink"><a href="#" id="btn-copy-link"><img src="img/tools/link.svg" alt="Link"></a></li>
+            <li class="separator">Separator</li>
+            <li class="button" title="GitHub Repository"><a href="https://github.com/max-schwegele/hobby-editor" target="_blank"><img src="img/tools/about.svg" alt="GitHub"></a></li>
+        </ul>
+    </section>
+
+    <div class="viewport-controls">
+        <button id="btn-zoom-in" title="Zoom in">+</button>
+        <div class="separator-horizontal"></div>
+        <button id="btn-zoom-out" title="Zoom out">-</button>
+        <div class="separator-horizontal"></div>
+        <button id="btn-focus" title="Center view">⌖</button>
+    </div>
+
+    <section id="modal-overlay">
+        <section class="modal-box code-box">
+            <textarea id="latex-io" spellcheck="false"></textarea>
+
+            <ul class="buttons">
+                <li><button id="btn-copy-code">Copy</button></li>
+                <li class="separator"></li>
+                <li><button id="btn-import">Parse</button></li>
+                <li><button id="btn-close-code">Close</button></li>
+            </ul>
+        </section>
+    </section>
+
+    <div id="point-coordinates-display" class="glass-panel status-pill hidden">
+        <span id="ui-point-coords"></span>
+    </div>
+
+    <script type="module" src="js/app.js"></script>
+
+    <script>
+        document.getElementById('btn-open-code').addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('modal-overlay').classList.add('show');
+        });
+        document.getElementById('btn-close-code').addEventListener('click', () => {
+            document.getElementById('modal-overlay').classList.remove('show');
+        });
+        document.getElementById('btn-import').addEventListener('click', () => {
+            document.getElementById('modal-overlay').classList.remove('show');
+        });
+
+        const settingsBtn = document.getElementById('btn-toggle-settings');
+        const settingsDropdown = document.getElementById('settings-dropdown');
+        settingsBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            settingsDropdown.classList.toggle('show');
+        });
+        document.getElementById('workspace').addEventListener('click', (e) => {
+            if (!settingsDropdown.contains(e.target) && !settingsBtn.contains(e.target)) {
+                settingsDropdown.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+</html>

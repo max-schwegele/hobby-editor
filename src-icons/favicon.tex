@@ -1,0 +1,10 @@
+\documentclass[tikz,crop]{standalone}
+\usetikzlibrary{hobby}
+
+\begin{document}
+\begin{tikzpicture}[scale=0.2]
+    \useasboundingbox (-0.007,-0.3527) rectangle (4.007,3.3528);
+    \clip (-0.007,-0.3527) rectangle (4.007,3.3528);
+    \draw[line width = 4] (0, 0) to[curve through={(2, 0.5) (3, 1.5) (2, 3) (1, 1.5) (2, 0.5)}] (4, 0);
+\end{tikzpicture}
+\end{document}

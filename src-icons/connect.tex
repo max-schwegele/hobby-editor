@@ -1,0 +1,13 @@
+\documentclass[tikz]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{hobby} % WICHTIG: Lädt die Hobby-Library
+
+\begin{document}
+\begin{tikzpicture}
+    \useasboundingbox (0.0000,-0.0529) rectangle (0.5000,0.3029);
+    \clip (0.0000,-0.0529) rectangle (0.5000,0.3029);
+    \draw[line width = 3] (0.5000, 0.0000) to[out angle = 180, curve through={}] (0.2500, 0.2500);
+    \draw[line width = 3] (0.2500, 0.2500) to[in angle = 0, curve through={}] (0.0000, 0.0000);
+    \node[circle, fill, inner sep=0pt, minimum size=3pt] at (0.2500, 0.2500) {};
+\end{tikzpicture}
+\end{document}

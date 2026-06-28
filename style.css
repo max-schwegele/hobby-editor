@@ -1,0 +1,587 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+}
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Ubuntu, Roboto, Helvetica, Arial, sans-serif;
+    background-color: #ffffff;
+}
+
+/* Versteckt Browser-Pfeile in Nummer-Inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }
+
+/* Globale Glassmorphism-Klasse für Panels */
+.glass-panel {
+    background: rgba(245, 245, 245, 0.95);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15), 0 2px 5px rgba(0,0,0,0.08);
+    border-radius: 6px;
+}
+
+/* Universeller horizontaler Trennstrich für vertikale Toolbars */
+.separator-horizontal { 
+    height: 1px; width: auto; background: rgba(0,0,0,0.15); margin: 2px 4px; 
+}
+
+/* --- 1. FULLSCREEN CANVAS --- */
+#grid-container {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    z-index: 1;
+}
+svg { display: block; }
+
+/* --- 2. LINKE SEITENLEISTE (Hover to expand) --- */
+#left-sidebar-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+    z-index: 50;
+}
+#left-sidebar {
+    position: absolute;
+    left: -235px;
+    top: 1em;
+    bottom: 1em;
+    width: 250px;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    transition: left 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+    overflow: visible;
+}
+#left-sidebar-area:hover #left-sidebar {
+    left: 10px; 
+}
+
+.sidebar-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 0.5rem !important;
+    flex-shrink: 0 !important; 
+    overflow: hidden !important; 
+    font-weight: 800; color: #0e639c; font-size: 11px; text-transform: uppercase; 
+    letter-spacing: 0.8px; margin-bottom: 10px; padding-bottom: 5px; 
+    border-bottom: 1px solid rgba(0,0,0,0.1);
+    position: relative !important;
+}
+
+.sidebar-header-title {
+    display: inline-block !important;
+    flex: 1 1 auto !important;
+}
+
+.sidebar-add-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 1.7rem !important;
+    height: 1.7rem !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 1rem !important;
+    line-height: 1 !important;
+    color: inherit !important;
+    opacity: 0.85 !important;
+}
+
+.sidebar-add-btn:hover,
+.sidebar-add-btn:focus-visible {
+    background: rgba(0, 0, 0, 0.05) !important;
+    opacity: 1 !important;
+    outline: none !important;
+}
+
+.vertical-tabs-container {
+    flex-grow: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 5px;
+}
+.vertical-tabs-container::-webkit-scrollbar { width: 4px; }
+.vertical-tabs-container::-webkit-scrollbar-track { background: transparent; }
+.vertical-tabs-container::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 4px; }
+.vertical-tabs-container::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.3); }
+
+.sidebar-tab-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 4px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.sidebar-tab-item:hover { background: rgba(255, 255, 255, 0.95); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.sidebar-tab-item.active-tab { background: #0e639c; color: #fff; border-color: #0e639c; }
+
+.tab-name {
+    flex-grow: 1;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tab-actions {
+    display: flex; gap: 4px; opacity: 0;
+    transition: opacity 0.2s; margin-left: 10px;
+}
+.sidebar-tab-item:hover .tab-actions { opacity: 1; }
+.sidebar-tab-item.active-tab .tab-actions { opacity: 1; }
+
+.tab-action-btn {
+    background: transparent; 
+    border: none; 
+    cursor: pointer; 
+    font-size: 14px;
+    width: 24px; 
+    height: 24px; 
+    border-radius: 50%;
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    line-height: 1;
+    transform: translateY(-1px);
+    color: #444;
+    transition: all 0.2s ease;
+    padding: 0;
+}
+
+.tab-action-btn:hover { 
+    background: rgba(0,0,0,0.08); 
+    color: #0e639c;
+}
+
+.sidebar-tab-item.active-tab .tab-action-btn {
+    color: #ffffff;
+}
+
+.sidebar-tab-item.active-tab .tab-action-btn:hover { 
+    background: rgba(255, 255, 255, 0.2); 
+}
+
+/* --- SVG MASK ICONS FÜR TABS --- */
+.tab-icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    -webkit-mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+}
+
+.edit-icon {
+    -webkit-mask-image: url('img/properties/edit.svg');
+    mask-image: url('img/properties/edit.svg');
+}
+
+.trash-icon {
+    -webkit-mask-image: url('img/properties/trash.svg');
+    mask-image: url('img/properties/trash.svg');
+}
+
+/* --- 3. ORIGINAL TIKZCD TOOLBOX (Unten) --- */
+.toolbox {
+    position: absolute;
+    left: 50%;
+    padding: 0 .5em;
+    background: rgba(221, 221, 221, .85);
+    box-shadow: 0 5px 10px rgba(0, 0, 0, .3);
+    transform: translateX(-50%);
+    z-index: 10;
+    border-radius: 4px;
+}
+.toolbox ul { line-height: 0; display: flex; flex-wrap: nowrap; align-items: stretch; list-style: none; }
+.toolbox li.separator { margin: 0 .5em; width: 2px; background: #aaa; text-indent: -9999em; }
+.toolbox li.button a { cursor: default; transition: background-color .2s; display: block; padding: .5em; }
+.toolbox li.button a:hover, .toolbox li.button a:focus { background: #ccc; transition: none; }
+.toolbox li.button a:active { background: #aaa; }
+.toolbox li.button a.active-mode { background: #bbb; box-shadow: inset 0 2px 4px rgba(0,0,0,0.15); }
+.toolbox li.button img { 
+    display: block; 
+    width: 24px; 
+    height: 24px; 
+    pointer-events: none; 
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+#toolbox { bottom: 2em; }
+
+/* --- 4. TOP CONTEXT TOOLBOX (Kurven/Punkte) --- */
+.toolbox.top-toolbox li.button img {
+    filter: brightness(0) invert(1);
+}
+
+.toolbox.top-toolbox li.button a:hover, 
+.toolbox.top-toolbox li.button a:focus { 
+    background: rgba(255, 255, 255, 0.15) !important; 
+}
+
+.toolbox.top-toolbox li.button a.active-mode { 
+    background: #0e639c !important;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); 
+}
+
+.toolbox.top-toolbox {
+    position: absolute;
+    top: -80px; 
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    padding: 0px 16px;
+    background: rgba(57, 57, 57, 0.95) !important;
+    border-radius: 6px !important;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4) !important;
+    border: none !important; 
+    transition: top 0.2s ease-in-out;
+}
+
+.toolbox.top-toolbox.show {
+    top: 2em; 
+}
+
+.toolbox.top-toolbox ul { 
+    display: flex;
+    align-items: center;
+    padding: 8px 0; 
+    gap: 4px; 
+    margin: 0;
+    height: 100%;
+}
+
+.toolbox.top-toolbox li {
+    display: flex;
+    align-items: center;
+}
+
+.toolbox.top-toolbox li.input-item { 
+    padding: 0 0.5em; 
+}
+
+.toolbox.top-toolbox li.label-item {
+    padding: 0 0.5em 0 0.2em;
+    font-weight: 800; 
+    font-size: 11px;
+    text-transform: uppercase; 
+    letter-spacing: 0.8px;
+    color: #ffffff !important;
+}
+
+.toolbox.top-toolbox label {
+    color: #e0e0e0 !important;
+    margin: 0;
+    display: flex;
+    align-items: center;
+}
+
+.toolbox.top-toolbox li.separator {
+    background: rgba(255, 255, 255, 0.2) !important;
+    width: 1px !important;
+    height: 20px;
+    margin: 0 8px !important;
+}
+
+.toolbox.top-toolbox input[type="number"] {
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: white;
+}
+
+.toolbox.top-toolbox input[type="number"]:focus {
+    border-color: #4494F4;
+}
+
+.toolbox.top-toolbox #btn-deselect-curve {
+    background: transparent !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: #ccc !important;
+}
+
+.toolbox.top-toolbox #btn-deselect-curve:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #fff !important;
+}
+
+label { font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; color: #444; }
+input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; width: 16px; height: 16px;
+    background: #fff; border: 1.5px solid #aaa; border-radius: 4px;
+    cursor: pointer; position: relative; transition: all 0.2s ease; margin: 0;
+}
+input[type="checkbox"]:hover { border-color: #4494F4; }
+input[type="checkbox"]:checked { background: #4494F4; border-color: #4494F4; }
+input[type="checkbox"]:checked::after {
+    content: ''; position: absolute; left: 4px; top: 1px;
+    width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+input[type="number"] {
+    background: #ffffff; border: 1px solid #ccc; color: #222;
+    padding: 4px 6px; border-radius: 4px; width: 55px; outline: none;
+    font-family: Consolas, monospace; font-size: 13px; text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+input[type="number"]:focus { border-color: #4494F4; box-shadow: 0 0 0 2px rgba(68, 148, 244, 0.2); }
+
+#context-toolbox input {
+    background-color: #1a1a1a;
+    color: #ffffff;
+    border: 1px solid #4a4d54;
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin: 0 4px;
+}
+
+#context-toolbox input:focus {
+    outline: none;
+    border-color: #888;
+}
+
+#context-toolbox li.input-group {
+    display: flex;
+    align-items: center;
+    margin: 0 4px;
+    font-size: 13px;
+}
+
+#context-toolbox li.input-group label {
+    margin-right: 4px;
+    color: #e4e4e4;
+    user-select: none;
+}
+
+#context-toolbox li.input-group input[type="number"] {
+    width: 48px;
+    background-color: #1a1a1a;
+    color: #ffffff;
+    border: 1px solid #4a4d54;
+    border-radius: 4px;
+    padding: 3px 4px;
+    font-family: inherit;
+    text-align: right;
+}
+
+#context-toolbox li.button a#btn-sync-angles,
+#context-toolbox li#btn-sync-angles a {
+    padding: 4px 2px !important;
+}
+
+#context-toolbox #btn-deselect-curve {
+    color: #a0a0a0;
+    text-decoration: none;
+    font-weight: bold;
+    padding: 0 8px;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+#context-toolbox #btn-deselect-curve:hover {
+    color: #ffffff;
+}
+
+/* --- 5. TOP RIGHT PANEL (Settings, File) --- */
+.top-right-container {
+    position: absolute; top: 1em; right: 1em; display: flex;
+    flex-direction: column; align-items: flex-end; gap: 8px; z-index: 20;
+}
+.top-right-toolbar { 
+    display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; 
+}
+.icon-btn-text, .minimal-select {
+    background: transparent; border: none; color: #444; font-size: 12px;
+    font-weight: 600; padding: 8px 12px; border-radius: 4px; cursor: pointer;
+    display: flex; justify-content: flex-start; align-items: center; transition: background 0.2s, color 0.2s; outline: none;
+}
+.sidebar-add-btn {
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+    width: 1.7rem !important;
+    height: 1.7rem !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    justify-content: center !important;
+    align-items: center !important;
+    display: inline-flex !important;
+    z-index: 5 !important;
+}
+.minimal-select {
+    appearance: none; -webkit-appearance: none; padding-right: 25px;
+    background-image: url('data:image/svg+xml;utf8,<svg fill="%23444" height="20" viewBox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/></svg>');
+    background-repeat: no-repeat; background-position: right 4px center;
+}
+.icon-btn-text:hover, .minimal-select:hover { background: rgba(0, 0, 0, 0.05); color: #0e639c; }
+.icon-btn-text.danger:hover { background: rgba(198, 40, 40, 0.1); color: #c62828; }
+
+#settings-dropdown {
+    position: absolute; top: 0; right: calc(100% + 8px); width: 270px;
+    display: flex; flex-direction: column; padding: 15px; gap: 15px;
+    visibility: hidden; opacity: 0; transform: translateX(10px);
+    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+}
+#settings-dropdown.show { visibility: visible; opacity: 1; transform: translateX(0); }
+.settings-section { display: flex; flex-direction: column; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid rgba(0,0,0,0.08); }
+.settings-section:last-child { border-bottom: none; padding-bottom: 0; }
+.settings-title { font-weight: 800; color: #0e639c; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px; }
+.prop-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* --- 6. VIEWPORT CONTROLS (Unten Rechts) --- */
+.viewport-controls {
+    position: absolute; bottom: 2em; right: 2em;
+    background: rgba(245, 245, 245, 0.95); backdrop-filter: blur(8px);
+    border: 1px solid rgba(0, 0, 0, 0.08); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; z-index: 10;
+}
+.viewport-controls button {
+    background: transparent; border: none; color: #444; font-size: 20px;
+    line-height: 1; width: 36px; height: 36px; cursor: pointer;
+    display: flex; justify-content: center; align-items: center;
+    transition: background-color 0.2s, color 0.2s; padding: 0;
+}
+.viewport-controls button:hover { background: rgba(0, 0, 0, 0.05); color: #0e639c; }
+
+/* --- 7. MODAL OVERLAY (Code Box) --- */
+#modal-overlay {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0);
+    visibility: hidden;
+    transition: background-color .2s;
+    z-index: 100;
+}
+
+#modal-overlay.show {
+    visibility: visible;
+    background: rgba(255, 255, 255, .5); 
+}
+
+#modal-overlay .modal-box {
+    background: rgba(221, 221, 221, .7);
+    box-shadow: 0 5px 10px rgba(0, 0, 0, .5);
+    padding: 1rem;
+    opacity: 0;
+    transform: scale(.9) translateY(5rem);
+    transition: transform .2s, opacity .2s;
+}
+
+#modal-overlay.show .modal-box {
+    opacity: 1;
+    transform: none;
+}
+
+.code-box textarea {
+    display: block;
+    padding: .5rem;
+    border: none;
+    resize: none;
+    width: 62vw;
+    height: 50vh;
+    font: 1rem/1.5 Consolas, monospace;
+    background: #393939;
+    color: white;
+    white-space: pre;
+    -ms-user-select: text;
+    -moz-user-select: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.code-box textarea:focus {
+    outline: 2px solid #4494F4;
+}
+
+.code-box .buttons {
+    display: flex;
+    justify-content: flex-end;
+    list-style: none;
+    margin-top: 1rem;
+    padding: 0;
+}
+
+.code-box .buttons li:not(:first-child) {
+    margin-left: .5rem;
+}
+
+.code-box .buttons li.separator {
+    flex: 1;
+}
+
+.code-box .buttons button {
+    padding: .3rem 1rem;
+    background: #ccc;
+    border: 0;
+    transition: background-color .2s;
+    cursor: pointer;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Ubuntu, Roboto, Helvetica, Arial, sans-serif;
+}
+
+.code-box .buttons button:hover, 
+.code-box .buttons button:focus {
+    background: #bbb;
+    transition: none;
+    outline: none;
+}
+
+.code-box .buttons button:active {
+    background: #aaa;
+}
+
+/* --- 8. STATUS PILL (Unten Links) --- */
+.status-pill {
+    position: absolute;
+    bottom: 2em;
+    left: 2em;
+    padding: 6px 12px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: #555;
+    z-index: 10;
+    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+    pointer-events: none;
+}
+.status-pill.hidden {
+    opacity: 0;
+    transform: translateY(10px);
+    visibility: hidden;
+}
