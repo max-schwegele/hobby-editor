@@ -286,6 +286,7 @@ function init() {
         tabsContainer,
         getCurrentAppState: () => ({
             curves: state.curves, bbox: state.bbox,
+            bboxMode: document.getElementById('ui-bbox-mode') ? document.getElementById('ui-bbox-mode').value : 'auto',
             scale: parseFloat(uiScale.value),
             xscale: parseFloat(uiXScale.value),
             yscale: parseFloat(uiYScale.value),
@@ -295,6 +296,8 @@ function init() {
             if (!newState) {
                 clearState(); 
                 ioField.value = "";
+                const modeSelect = document.getElementById('ui-bbox-mode');
+                if (modeSelect) modeSelect.value = 'auto';
                 refreshUI();             
                 updateAll(false, true);  
                 focusView();             
@@ -302,6 +305,8 @@ function init() {
             }
             state.curves = JSON.parse(JSON.stringify(newState.curves));
             state.bbox = newState.bbox ? JSON.parse(JSON.stringify(newState.bbox)) : null;
+            const modeSelect = document.getElementById('ui-bbox-mode');
+            if (modeSelect) modeSelect.value = newState.bboxMode !== undefined ? newState.bboxMode : 'auto';
             uiScale.value = newState.scale !== undefined ? newState.scale : 1;
             uiXScale.value = newState.xscale !== undefined ? newState.xscale : 1;
             uiYScale.value = newState.yscale !== undefined ? newState.yscale : 1;
@@ -332,13 +337,15 @@ function init() {
     safeAddListener('file-upload', 'change', importLibrary);
 
     safeAddListener('btn-import', 'click', () => {
+        let userInput = ioField.value;
         if (getActiveTabIndex() === -1) addNewTab(true); 
         if (getActiveTabIndex() !== -1) {
-            let data = parseTikzToData(ioField.value);
+            let data = parseTikzToData(userInput);
             state.curves = data.curves; state.bbox = data.bbox;
             uiScale.value = data.scale; uiXScale.value = data.xscale; uiYScale.value = data.yscale;
             state.historyStates = []; state.historyIndex = -1;
             setMode('pan'); 
+            updateAll(true, true);
         }
     });
 
@@ -353,7 +360,7 @@ function init() {
                 updateLatexTextarea(); 
                 ioField.value = `% ${url}\n` + ioField.value;
             } catch (err) {
-                console.error("Fehler beim Generieren des Permalinks:", err);
+                console.error("Error generating the permalink:", err);
             }
         }
     });
@@ -394,7 +401,7 @@ function init() {
         
         const library = getLibrary();
         if (library.length === 0) {
-            alert("Die Bibliothek ist leer. Es gibt nichts zu teilen!");
+            alert("The library is empty. There is nothing to share!");
             return;
         }
 
@@ -412,7 +419,7 @@ function init() {
                 textArea.select();
                 const successful = document.execCommand('copy');
                 textArea.remove();
-                if (!successful) throw new Error("Fallback: execCommand('copy') fehlgeschlagen.");
+                if (!successful) throw new Error("Fallback: execCommand('copy') failed.");
             }
             
             const btnImg = document.querySelector('#btn-copy-link img');
@@ -423,13 +430,13 @@ function init() {
             }
             
         } catch (err) {
-            console.error("Kopieren fehlgeschlagen", err);
+            console.error("Copy failed", err);
             let urlObj = new URL(window.location.href); 
             try { 
                 const genUrl = await generatePermalink(library, getActiveTabIndex());
                 window.location.hash = genUrl.split('#')[1];
             } catch(e) {}
-            alert("Automatisches Kopieren blockiert. Die Permalink-URL steht jetzt oben in deiner Adressleiste!");
+            alert("Automatic copying blocked. The permalink URL is now at the top in your address bar!");
         }
     });
 
@@ -585,3 +592,22 @@ window.addEventListener('mouseup', () => {
 });
 
 init();
+
+window.addEventListener('beforeunload', (e) => {
+    let hasData = state.curves.length > 0;
+    
+    if (!hasData) {
+        const currentLibrary = getLibrary();
+        for (let i = 0; i < currentLibrary.length; i++) {
+            if (currentLibrary[i].curves && currentLibrary[i].curves.length > 0) {
+                hasData = true;
+                break;
+            }
+        }
+    }
+
+    if (hasData) {
+        e.preventDefault();
+        e.returnValue = '';
+    }
+});

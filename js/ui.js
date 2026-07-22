@@ -154,8 +154,8 @@ export function updateUI() {
         uiPointCoordsDisplay.classList.remove('hidden'); 
     }
 
-    uiOutAngle.value = p.outAngle !== null ? p.outAngle : "";
-    uiInAngle.value = p.inAngle !== null ? p.inAngle : "";
+    if (document.activeElement !== uiOutAngle) uiOutAngle.value = p.outAngle !== null ? p.outAngle : "";
+    if (document.activeElement !== uiInAngle) uiInAngle.value = p.inAngle !== null ? p.inAngle : "";
     
     if (p.syncAngles) btnSyncAngles.querySelector('a').classList.add('active-mode');
     else btnSyncAngles.querySelector('a').classList.remove('active-mode');
@@ -231,8 +231,12 @@ function setupEventListeners() {
             }
 
             p.outAngle = val;
-            if (p.syncAngles) { p.inAngle = val; uiInAngle.value = e.target.value; }
-            updateUI();
+            if (p.syncAngles) { 
+                p.inAngle = val; 
+                if (!e.target.validity || !e.target.validity.badInput) uiInAngle.value = e.target.value; 
+            }
+            
+            if (recordHistory) updateUI();
             updateAll(true, recordHistory);
         }
     };
@@ -252,8 +256,12 @@ function setupEventListeners() {
             }
 
             p.inAngle = val;
-            if (p.syncAngles) { p.outAngle = val; uiOutAngle.value = e.target.value; }
-            updateUI();
+            if (p.syncAngles) { 
+                p.outAngle = val; 
+                if (!e.target.validity || !e.target.validity.badInput) uiOutAngle.value = e.target.value; 
+            }
+            
+            if (recordHistory) updateUI();
             updateAll(true, recordHistory);
         }
     };
@@ -261,15 +269,25 @@ function setupEventListeners() {
     uiInAngle.addEventListener('change', (e) => handleInAngle(e, true));
 
     uiLineWidth.addEventListener('input', (e) => { 
-        if(state.curves.length>0 && state.activeCurveIndex !== -1) { 
-            state.curves[state.activeCurveIndex].lineWidth = e.target.value === "" ? null : parseFloat(e.target.value); 
+        if (state.curves.length > 0 && state.activeCurveIndex !== -1) { 
+            let val = e.target.value === "" ? null : parseFloat(e.target.value);
+            if (val !== null && val < 0) { 
+                val = 0; 
+                e.target.value = 0; 
+            }
+            state.curves[state.activeCurveIndex].lineWidth = val; 
             updateAll(true, false); 
         }
     });
     
     uiLineWidth.addEventListener('change', (e) => { 
-        if(state.curves.length>0 && state.activeCurveIndex !== -1) { 
-            state.curves[state.activeCurveIndex].lineWidth = e.target.value === "" ? null : parseFloat(e.target.value); 
+        if (state.curves.length > 0 && state.activeCurveIndex !== -1) { 
+            let val = e.target.value === "" ? null : parseFloat(e.target.value);
+            if (val !== null && val < 0) { 
+                val = 0; 
+                e.target.value = 0; 
+            }
+            state.curves[state.activeCurveIndex].lineWidth = val; 
             updateAll(true, true); 
         }
     });

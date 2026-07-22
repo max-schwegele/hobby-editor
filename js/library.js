@@ -104,7 +104,7 @@ export function addNewTab(skipPrompt = false) {
     library.push({ 
         name: newName.trim(), 
         curves: [], 
-        bbox: null, scale: 1, xscale: 1, yscale: 1, latex: "" 
+        bbox: null, bboxMode: 'auto', scale: 1, xscale: 1, yscale: 1, latex: "" 
     });
     activeTabIndex = library.length - 1;
     loadCurrentTab();
@@ -116,6 +116,7 @@ export function saveCurrentTab() {
         const state = deps.getCurrentAppState();
         library[activeTabIndex].curves = JSON.parse(JSON.stringify(state.curves));
         library[activeTabIndex].bbox = state.bbox ? JSON.parse(JSON.stringify(state.bbox)) : null;
+        library[activeTabIndex].bboxMode = state.bboxMode;
         library[activeTabIndex].scale = state.scale;
         library[activeTabIndex].xscale = state.xscale;
         library[activeTabIndex].yscale = state.yscale;

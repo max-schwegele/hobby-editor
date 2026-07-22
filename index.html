@@ -93,7 +93,7 @@
                     <img src="img/tools/blank.svg" style="background-image: url('img/properties/closed.svg');" alt="Closed">
                 </a>
             </li>
-            <li class="input-item" title="TikZ line thickness (standard or custom numeric value)"><label>Thickness: <input type="number" id="ui-line-width" placeholder="std" step="0.5"></label></li>
+            <li class="input-item" title="TikZ line thickness (standard or custom numeric value)"><label>Thickness: <input type="number" id="ui-line-width" placeholder="std" step="0.5" min="0"></label></li>
             
             <li class="separator">Separator</li>
             
@@ -164,6 +164,19 @@
                 <li class="separator"></li>
                 <li><button id="btn-import">Parse</button></li>
                 <li><button id="btn-close-code">Close</button></li>
+            </ul>
+        </section>
+    </section>
+
+    <section id="merge-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.6); z-index: 9999; justify-content: center; align-items: center;">
+        <section class="modal-box code-box" style="height: auto; min-height: 150px; padding: 30px;">
+            <p id="merge-modal-text" style="text-align: center; margin-bottom: 2rem; color: #e0e0e0; font-size: 1.1rem; line-height: 1.5;"></p>
+            <ul class="buttons" style="justify-content: center;">
+                <li><button id="modal-btn-yes">Yes</button></li>
+                <li><button id="modal-btn-no">No</button></li>
+                <li class="separator"></li>
+                <li><button id="modal-btn-all-yes">Yes to All</button></li>
+                <li><button id="modal-btn-all-no">No to All</button></li>
             </ul>
         </section>
     </section>
