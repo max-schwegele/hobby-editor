@@ -1,0 +1,16 @@
+{
+  "name": "hobby-editor",
+  "private": true,
+  "type": "module",
+  "description": "Development tools only: the editor itself needs no build step and no dependencies.",
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"tests/**/*.test.js\"",
+    "test:unit": "node --test --test-reporter=spec \"tests/unit/*.test.js\"",
+    "test:browser": "node --test --test-reporter=spec \"tests/browser/*.test.js\"",
+    "test:latex": "node --test --test-reporter=spec \"tests/latex/*.test.js\"",
+    "screenshots": "node tools/screenshots.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}

@@ -3,6 +3,7 @@
  * Compresses the app state into a URL-safe Base64 string and vice versa.
  * Uses the browser's native CompressionStream API.
  */
+import { showMessage } from './dialog.js';
 
 // Converts the current library into a compressed permalink hash
 export async function generatePermalink(libraryData, activeIndex) {
@@ -54,7 +55,7 @@ export async function loadFromPermalink() {
         return JSON.parse(jsonStr);
     } catch (e) {
         console.error("Error decoding the permalink:", e);
-        alert("The permalink is invalid or corrupted.");
+        showMessage("This link is invalid or damaged, so it could not be opened.");
         return null;
     }
 }

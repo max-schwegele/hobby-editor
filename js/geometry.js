@@ -318,3 +318,12 @@ export function computeTikzBBox(curvesArr, s, xs, ys, userPad) {
 
     return { minX, maxX, minY, maxY };
 }
+
+// A finger is much less precise than a mouse pointer
+export const IS_COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** Size of one on-screen unit for handles and hit areas, in picture coordinates. */
+export function screenUnit(vbWidth) {
+    const width = (typeof document !== 'undefined' && document.getElementById('workspace')?.clientWidth) || 850;
+    return vbWidth / Math.min(850, width) * (IS_COARSE ? 1.4 : 1);
+}

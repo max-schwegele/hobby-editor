@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { generateTikzString } from './tikz-parser.js';
 import { pxToTikzObj } from './geometry.js';
+import { buildGeometry, arcAt, uAtArc, withMarksKept, hasIndexPlaceholder, DEFAULT_MARK_STYLE, LABEL_SIZES } from './marks.js';
 
 // --- Export DOM Elements ---
 export const ioField = document.getElementById('latex-io');
@@ -25,13 +26,108 @@ export const uiSnapStep = document.getElementById('ui-snap-step');
 export const uiPointCoordsDisplay = document.getElementById('point-coordinates-display');
 export const uiPointCoords = document.getElementById('ui-point-coords');
 
+// Marking controls
+const uiDotSize = document.getElementById('ui-dot-size');
+const uiTickLength = document.getElementById('ui-tick-length');
+const uiMarkSize = document.getElementById('ui-mark-size');
+const uiMarkCount = document.getElementById('ui-mark-count');
+const uiMarkLabel = document.getElementById('ui-mark-label');
+const uiMarkLabelAngle = document.getElementById('ui-mark-label-angle');
+const uiMarkLabelDist = document.getElementById('ui-mark-label-dist');
+const uiMarkIndexStart = document.getElementById('ui-mark-index-start');
+const uiMarkLabelSize = document.getElementById('ui-mark-label-size');
+const uiMarkLabelOpts = document.getElementById('ui-mark-label-opts');
+const uiLabelSize = document.getElementById('ui-label-size');
+const uiMarkTitle = document.getElementById('ui-mark-title');
+
+// Node tool settings (not part of the drawing)
+const nodeTool = { type: 'dot', label: '', start: 1 };
+const btnNodeAs = { dot: document.getElementById('btn-node-as-dot'), label: document.getElementById('btn-node-as-label') };
+const uiNodeLabel = document.getElementById('ui-node-label');
+const uiNodeStart = document.getElementById('ui-node-start');
+
+export function getNodeToolSettings() {
+    return { ...nodeTool };
+}
+const btnMarkType = {
+    dot: document.getElementById('btn-mark-type-dot'),
+    tick: document.getElementById('btn-mark-type-tick'),
+    label: document.getElementById('btn-mark-type-label')
+};
+const btnDeleteMark = document.getElementById('btn-delete-mark');
+const btnDeselectMark = document.getElementById('btn-deselect-mark');
+
 let updateAll = null;
 let focusView = null;
+let refreshUI = null;
 
-export function initUI(updateAllCallback, focusViewCallback) {
+export function initUI(updateAllCallback, focusViewCallback, refreshUICallback) {
     updateAll = updateAllCallback;
     focusView = focusViewCallback;
+    refreshUI = refreshUICallback || updateUI;
     setupEventListeners();
+    setupMarkListeners();
+}
+
+// Scale factors as TikZ applies them (independent of the "visual scaling" checkbox)
+export function getPhysScales() {
+    let s = parseFloat(uiScale.value); if (isNaN(s) || s === 0) s = 1;
+    let xs = parseFloat(uiXScale.value); if (isNaN(xs) || xs === 0) xs = 1;
+    let ys = parseFloat(uiYScale.value); if (isNaN(ys) || ys === 0) ys = 1;
+    return { sx: s * xs, sy: s * ys };
+}
+
+export function getMarkStyle() {
+    const d = parseFloat(uiDotSize && uiDotSize.value), t = parseFloat(uiTickLength && uiTickLength.value);
+    const ls = uiLabelSize && LABEL_SIZES[uiLabelSize.value] ? uiLabelSize.value : DEFAULT_MARK_STYLE.labelSize;
+    return {
+        dotSize: d > 0 ? d : DEFAULT_MARK_STYLE.dotSize,
+        tickLength: t > 0 ? t : DEFAULT_MARK_STYLE.tickLength,
+        labelSize: ls
+    };
+}
+
+export function setMarkStyle(style) {
+    if (uiDotSize) uiDotSize.value = style && style.dotSize ? style.dotSize : DEFAULT_MARK_STYLE.dotSize;
+    if (uiTickLength) uiTickLength.value = style && style.tickLength ? style.tickLength : DEFAULT_MARK_STYLE.tickLength;
+    if (uiLabelSize) uiLabelSize.value = style && LABEL_SIZES[style.labelSize] ? style.labelSize : DEFAULT_MARK_STYLE.labelSize;
+}
+
+function getActiveMark() {
+    if (!state.activeMark) return null;
+    const c = state.curves[state.activeMark.ci];
+    if (!c || !c.marks || !c.marks[state.activeMark.mi]) return null;
+    return c.marks[state.activeMark.mi];
+}
+
+function updateMarkUI() {
+    const m = getActiveMark();
+    if (!m) return;
+    Object.entries(btnMarkType).forEach(([type, li]) => {
+        if (li) li.querySelector('a').classList.toggle('active-mode', m.type === type);
+    });
+    const setVal = (el, v) => { if (el && document.activeElement !== el) el.value = v; };
+    setVal(uiMarkSize, m.size !== null && m.size !== undefined ? m.size : '');
+    uiMarkSize.disabled = m.type === 'label';
+    setVal(uiMarkCount, m.count || 1);
+    uiMarkCount.disabled = !!m.node;
+    uiMarkCount.title = m.node ? 'A node marking sits on one crossing' : '';
+    if (uiMarkTitle) {
+        uiMarkTitle.textContent = m.node ? (m.node.lost ? 'Node (lost):' : 'Node:') : 'Marking:';
+        uiMarkTitle.classList.toggle('lost', !!(m.node && m.node.lost));
+        uiMarkTitle.title = m.node && m.node.lost ? 'The two branches no longer cross here. Reshape the curves so they cross again, or delete this marking.' : '';
+    }
+    setVal(uiMarkLabel, m.label || '');
+    setVal(uiMarkLabelAngle, m.labelAngle !== null && m.labelAngle !== undefined ? Number(m.labelAngle.toFixed(1)) : '');
+    setVal(uiMarkLabelDist, m.labelDist ? m.labelDist : '');
+    setVal(uiMarkIndexStart, Number.isFinite(m.indexStart) ? m.indexStart : 1);
+    const numbered = hasIndexPlaceholder(m.label);
+    uiMarkIndexStart.disabled = !numbered;
+    uiMarkIndexStart.title = numbered
+        ? 'Number used for # in the first copy (e.g. 0 gives Q_0, Q_1, ...)'
+        : 'Put # in the label to number it, e.g. $Q_#$ or $Q_{+}[#]$';
+    setVal(uiMarkLabelSize, m.labelSize || '');
+    setVal(uiMarkLabelOpts, m.labelOpts || '');
 }
 
 export function getVisualScales() {
@@ -48,10 +144,19 @@ export function updateLatexTextarea() {
     if (!isNaN(xs) && xs !== 1) opts.push(`xscale=${xs}`);
     if (!isNaN(ys) && ys !== 1) opts.push(`yscale=${ys}`);
     
-    ioField.value = generateTikzString(state.curves, state.bbox, opts.join(', '));
+    ioField.value = generateTikzString(state.curves, state.bbox, opts.join(', '), { s, xs, ys }, getMarkStyle(), state.annotations,
+        document.getElementById('ui-bbox-mode').value === 'manual');
 }
 
+let curveInOptionsField = null; // a focused field is left alone while typing, unless another curve was selected
+
 export function updateUI() {
+    if (state.activeMark && !getActiveMark()) state.activeMark = null;
+    updateMarkUI();
+    updateCurveUI();
+}
+
+function updateCurveUI() {
     if (state.activeCurveIndex === -1 || state.curves.length === 0 || !state.curves[state.activeCurveIndex]) {
         btnIsQuick.querySelector('a').classList.remove('active-mode');
         btnIsClosed.querySelector('a').classList.remove('active-mode');
@@ -85,6 +190,9 @@ export function updateUI() {
     else btnIsClosed.querySelector('a').classList.remove('active-mode');
 
     uiLineWidth.value = c.lineWidth !== null ? c.lineWidth : "";
+    const optionsField = document.getElementById('ui-curve-options');
+    if (optionsField && (optionsField !== document.activeElement || curveInOptionsField !== c)) optionsField.value = c.options || '';
+    curveInOptionsField = c;
     
     let p = c.pts[state.activePointIndex];
     
@@ -210,7 +318,8 @@ function setupEventListeners() {
     btnDeletePoint.addEventListener('click', (e) => {
         e.preventDefault();
         if (state.curves.length > 0 && state.activeCurveIndex !== -1 && state.curves[state.activeCurveIndex].pts[state.activePointIndex]) {
-            state.curves[state.activeCurveIndex].pts.splice(state.activePointIndex, 1);
+            const c = state.curves[state.activeCurveIndex];
+            withMarksKept(c, () => c.pts.splice(state.activePointIndex, 1));
             if (state.activePointIndex >= state.curves[state.activeCurveIndex].pts.length) {
                 state.activePointIndex = Math.max(0, state.curves[state.activeCurveIndex].pts.length - 1);
             }
@@ -306,7 +415,9 @@ function setupEventListeners() {
         e.preventDefault();
         btnIsClosed.querySelector('a').blur(); 
         if (state.curves.length > 0 && state.activeCurveIndex !== -1) { 
-            state.curves[state.activeCurveIndex].isClosed = !state.curves[state.activeCurveIndex].isClosed; 
+ 
+            const c = state.curves[state.activeCurveIndex];
+            withMarksKept(c, () => { c.isClosed = !c.isClosed; });
             updateUI(); 
             updateAll(true, true); 
         }
@@ -320,5 +431,102 @@ function setupEventListeners() {
     uiApplyScale.addEventListener('change', () => { 
         focusView(); 
         updateAll(false, false); 
+    });
+}
+
+function setupMarkListeners() {
+    const withMark = (fn, recordHistory = true) => {
+        const m = getActiveMark();
+        if (!m) return;
+        fn(m);
+        updateMarkUI();
+        updateAll(true, recordHistory);
+    };
+
+    Object.entries(btnMarkType).forEach(([type, li]) => {
+        if (!li) return;
+        li.addEventListener('click', (e) => {
+            e.preventDefault();
+            li.querySelector('a').blur();
+            withMark(m => { m.type = type; });
+        });
+    });
+
+    const num = (el) => el.value === '' ? null : parseFloat(el.value);
+
+    const onSize = (rec) => withMark(m => { const v = num(uiMarkSize); m.size = v !== null && v > 0 ? v : null; }, rec);
+    uiMarkSize.addEventListener('input', () => onSize(false));
+    uiMarkSize.addEventListener('change', () => onSize(true));
+
+    const onCount = (rec) => withMark(m => {
+        let n = Math.max(1, Math.round(num(uiMarkCount) || 1));
+        if (n > 1 && (m.u2 === null || m.u2 === undefined)) {
+            // First time this becomes a series: put the end handle a quarter of the curve further along
+            const geo = buildGeometry(state.curves[state.activeMark.ci], getPhysScales());
+            if (geo) {
+                const s0 = arcAt(geo, m.u), step = geo.total / 4;
+                m.u2 = uAtArc(geo, (geo.closed || s0 + step <= geo.total) ? s0 + step : s0 - step);
+            }
+        }
+        m.count = n;
+    }, rec);
+    uiMarkCount.addEventListener('input', () => onCount(false));
+    uiMarkCount.addEventListener('change', () => onCount(true));
+
+    uiMarkLabel.addEventListener('input', () => withMark(m => { m.label = uiMarkLabel.value; }, false));
+    uiMarkLabel.addEventListener('change', () => withMark(m => { m.label = uiMarkLabel.value; }, true));
+    uiMarkLabel.addEventListener('keydown', (e) => { if (e.key === 'Enter') uiMarkLabel.blur(); });
+
+    const onAngle = (rec) => withMark(m => { const v = num(uiMarkLabelAngle); m.labelAngle = v === null || isNaN(v) ? null : v; }, rec);
+    uiMarkLabelAngle.addEventListener('input', () => onAngle(false));
+    uiMarkLabelAngle.addEventListener('change', () => onAngle(true));
+
+    const onDist = (rec) => withMark(m => { const v = num(uiMarkLabelDist); m.labelDist = v !== null && v > 0 ? v : 0; }, rec);
+    uiMarkLabelDist.addEventListener('input', () => onDist(false));
+    uiMarkLabelDist.addEventListener('change', () => onDist(true));
+
+    const onStart = (rec) => withMark(m => { const v = num(uiMarkIndexStart); m.indexStart = v === null || isNaN(v) ? 1 : Math.round(v); }, rec);
+    uiMarkIndexStart.addEventListener('input', () => onStart(false));
+    uiMarkIndexStart.addEventListener('change', () => onStart(true));
+
+    uiMarkLabelSize.addEventListener('change', () => withMark(m => { m.labelSize = uiMarkLabelSize.value || null; }, true));
+
+    uiMarkLabelOpts.addEventListener('input', () => withMark(m => { m.labelOpts = uiMarkLabelOpts.value; }, false));
+    uiMarkLabelOpts.addEventListener('change', () => withMark(m => { m.labelOpts = uiMarkLabelOpts.value; }, true));
+    uiMarkLabelOpts.addEventListener('keydown', (e) => { if (e.key === 'Enter') uiMarkLabelOpts.blur(); });
+
+    if (uiLabelSize) uiLabelSize.addEventListener('change', () => updateAll(true, true));
+
+    // Node tool bar
+    const showNodeType = () => Object.entries(btnNodeAs).forEach(([t, li]) => { if (li) li.querySelector('a').classList.toggle('active-mode', nodeTool.type === t); });
+    Object.entries(btnNodeAs).forEach(([t, li]) => {
+        if (!li) return;
+        li.addEventListener('click', (e) => { e.preventDefault(); li.querySelector('a').blur(); nodeTool.type = t; showNodeType(); });
+    });
+    showNodeType();
+    if (uiNodeLabel) {
+        uiNodeLabel.addEventListener('input', () => { nodeTool.label = uiNodeLabel.value; });
+        uiNodeLabel.addEventListener('keydown', (e) => { if (e.key === 'Enter') uiNodeLabel.blur(); });
+    }
+    if (uiNodeStart) uiNodeStart.addEventListener('input', () => { const v = parseInt(uiNodeStart.value, 10); nodeTool.start = isNaN(v) ? 1 : v; });
+
+    btnDeleteMark.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!getActiveMark()) return;
+        state.curves[state.activeMark.ci].marks.splice(state.activeMark.mi, 1);
+        state.activeMark = null;
+        refreshUI(); updateAll(true, true);
+    });
+
+    btnDeselectMark.addEventListener('click', (e) => {
+        e.preventDefault();
+        state.activeMark = null;
+        refreshUI(); updateAll(false, false);
+    });
+
+    [uiDotSize, uiTickLength].forEach(el => {
+        if (!el) return;
+        el.addEventListener('input', () => updateAll(true, false));
+        el.addEventListener('change', () => updateAll(true, true));
     });
 }

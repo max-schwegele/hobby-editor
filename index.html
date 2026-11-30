@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hobby Curve Editor</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="style.css">
+    <!-- Bump ?v= here and on js/app.js below after changing the CSS or JS, so browsers do not keep an old cached copy -->
+    <link rel="stylesheet" href="style.css?v=2026-11-30a">
 </head>
 <body>
 
@@ -18,8 +19,11 @@
             </defs>
             <g id="grid"></g>
             <g id="bbox-group"></g>
+            <g id="select-group"></g>
             <g id="curves-group"></g>
             <g id="points-group"></g>
+            <g id="marks-group"></g>
+            <g id="annot-group"></g>
         </svg>
     </div>
 
@@ -34,10 +38,12 @@
                     
                     <button id="btn-lib-export" class="icon-btn-text sidebar-action-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:16px; font-weight:bold;" title="Export library" aria-label="Export library">&#x2B07;&#xFE0E;</button>
                     
+                    <button id="btn-lib-recover" class="icon-btn-text sidebar-action-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:14px;" title="Recover an autosaved library" aria-label="Recover an autosaved library">&#x21BA;</button>
                     <button id="btn-lib-clear" class="icon-btn-text sidebar-action-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:14px;" title="Clear library" aria-label="Clear library">🗑</button>
-                    <button id="btn-lib-add" class="icon-btn-text sidebar-add-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:18px;" title="Create new tab" aria-label="Create new tab">+</button>
+                    <button id="btn-lib-add" class="icon-btn-text sidebar-add-btn" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); background:transparent; box-shadow:none; line-height:1; font-size:18px;" title="New picture" aria-label="Create new tab">+</button>
                 </div>
             </div>
+            <div id="autosave-warning" style="display:none; color:#b00020; font-size:12px; padding:4px 2px;">Autosave failed because browser storage is full. Please export your library.</div>
             <div id="tabs-container" class="vertical-tabs-container">
                 </div>
         </div>
@@ -45,12 +51,12 @@
 
     <div class="top-right-container">
         <div class="top-right-toolbar glass-panel" style="padding: 4px;">
-            <button id="btn-toggle-settings" class="icon-btn-text" title="Canvas Settings" style="width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 4px; font-size: 18px;">⚙</button>
+            <button id="btn-toggle-settings" class="icon-btn-text" title="Settings" style="width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 4px; font-size: 18px;">⚙</button>
         </div>
 
         <div id="settings-dropdown" class="glass-panel hidden">
             <div class="settings-section">
-                <span class="settings-title">Bounding Box</span>
+                <span class="settings-title">Bounding Box (this picture)</span>
                 <div class="prop-row">
                     <select id="ui-bbox-mode" class="minimal-select" style="flex-grow: 1;">
                         <option value="off">Disabled</option>
@@ -58,12 +64,12 @@
                         <option value="max">Max-Box</option>
                         <option value="manual">Manual</option>
                     </select>
-                    <label>Pad: <input type="number" id="ui-bbox-pad" value="0" step="0.1"></label>
+                    <label title="Space around the picture, in cm on paper (independent of the scale). Applies to all pictures.">Pad (cm): <input type="number" id="ui-bbox-pad" value="0" step="0.1"></label>
                 </div>
             </div>
             <div class="settings-section">
-                <span class="settings-title">Visual Transformation</span>
-                <label><input type="checkbox" id="ui-apply-scale" checked> Visual scaling active</label>
+                <span class="settings-title">Scale (this picture)</span>
+                <label title="Only changes the view here. The exported code always uses the scale."><input type="checkbox" id="ui-apply-scale" checked> Show the scale on the canvas</label>
                 <div class="prop-row">
                     <label>s: <input type="number" id="ui-scale" value="1" step="0.1"></label>
                     <label>x: <input type="number" id="ui-xscale" value="1" step="0.1"></label>
@@ -71,10 +77,43 @@
                 </div>
             </div>
             <div class="settings-section">
-                <span class="settings-title">Grid</span>
+                <span class="settings-title">Markings (this picture)</span>
                 <div class="prop-row">
-                    <label><input type="checkbox" id="ui-snap-enabled"> Grid Snap</label>
+                    <label title="Diameter of marked points">Dot: <input type="number" id="ui-dot-size" value="3.5" step="0.5" min="0.5"> pt</label>
+                    <label title="Length of tick marks">Tick: <input type="number" id="ui-tick-length" value="6" step="0.5" min="0.5"> pt</label>
+                </div>
+                <div class="prop-row">
+                    <label title="Default font size of labels (TikZ style 'hobby label')">Labels:
+                    <select id="ui-label-size" class="minimal-select">
+                        <option value="tiny">\tiny</option>
+                        <option value="scriptsize">\scriptsize</option>
+                        <option value="footnotesize">\footnotesize</option>
+                        <option value="small">\small</option>
+                        <option value="normalsize" selected>\normalsize</option>
+                        <option value="large">\large</option>
+                        <option value="Large">\Large</option>
+                        <option value="LARGE">\LARGE</option>
+                        <option value="huge">\huge</option>
+                        <option value="Huge">\Huge</option>
+                    </select></label>
+                </div>
+            </div>
+            <div class="settings-section">
+                <span class="settings-title">Editor (all pictures)</span>
+                <div class="prop-row">
+                    <label title="Hold Ctrl to place or drag a point freely"><input type="checkbox" id="ui-snap-enabled" checked> Grid Snap</label>
                     <label>Step: <input type="number" id="ui-snap-step" value="0.5" step="0.1"></label>
+                </div>
+                <div class="prop-row">
+                    <label title="Main font size of your LaTeX document, as in \documentclass[11pt]{article}. \small, \footnotesize etc. depend on it, so the label preview and the bounding box use it. It does not change the exported code.">Document font:
+                    <select id="ui-doc-font" class="minimal-select">
+                        <option value="10" selected>10pt</option>
+                        <option value="11">11pt</option>
+                        <option value="12">12pt</option>
+                    </select></label>
+                </div>
+                <div class="prop-row">
+                    <label title="A line above the toolbar that explains the current tool"><input type="checkbox" id="ui-show-hints" checked> Show tool hints</label>
                 </div>
             </div>
         </div>
@@ -83,6 +122,7 @@
     <section class="toolbox top-toolbox" id="context-toolbox">
         <ul>
             <li class="label-item">Curve:</li>
+            <li class="touch-only"><button id="btn-finish-curve" class="toolbar-text-btn" title="End this curve">Done</button></li>
             <li class="button" title="Enable quick Hobby algorithm (approximate)" id="btn-is-quick">
                 <a href="#">
                     <img src="img/tools/blank.svg" style="background-image: url('img/properties/quick.svg');" alt="Quick">
@@ -93,7 +133,8 @@
                     <img src="img/tools/blank.svg" style="background-image: url('img/properties/closed.svg');" alt="Closed">
                 </a>
             </li>
-            <li class="input-item" title="TikZ line thickness (standard or custom numeric value)"><label>Thickness: <input type="number" id="ui-line-width" placeholder="std" step="0.5" min="0"></label></li>
+            <li class="input-item" title="Line width in pt (new curves start with 0.8 = thick; empty = TikZ default 0.4)"><label>Thickness: <input type="number" id="ui-line-width" placeholder="std" step="0.1" min="0"></label></li>
+            <li class="input-item" title="Extra TikZ options of this curve, e.g. dashed, red, -> . Some arrow tips need a TikZ library in your document."><label>TikZ: <input type="text" id="ui-curve-options" spellcheck="false" placeholder="dashed, red, ->" style="width: 118px;"></label></li>
             
             <li class="separator">Separator</li>
             
@@ -132,18 +173,199 @@
         </ul>
     </section>
 
+    <section class="toolbox top-toolbox" id="mark-toolbox">
+        <ul>
+            <li class="label-item" id="ui-mark-title">Marking:</li>
+            <li class="button" title="Dot" id="btn-mark-type-dot"><a href="#"><img src="img/tools/blank.svg" style="background-image: url('img/tools/mark-dot.svg');" alt="Dot"></a></li>
+            <li class="button" title="Tick (perpendicular to the curve)" id="btn-mark-type-tick"><a href="#"><img src="img/tools/blank.svg" style="background-image: url('img/tools/mark-tick.svg');" alt="Tick"></a></li>
+            <li class="button" title="Label only (no symbol)" id="btn-mark-type-label"><a href="#"><img src="img/tools/blank.svg" style="background-image: url('img/tools/mark-label.svg');" alt="Label only"></a></li>
+            <li class="input-group" title="Size of this marking in pt (empty = default from the settings)">
+                <label for="ui-mark-size">Size:</label>
+                <input type="number" id="ui-mark-size" placeholder="std" step="0.5" min="0.5">
+            </li>
+            <li class="input-group" title="Number of evenly spaced copies between the two end handles">
+                <label for="ui-mark-count">Count:</label>
+                <input type="number" id="ui-mark-count" value="1" step="1" min="1">
+            </li>
+            <li class="separator">Separator</li>
+            <li class="button" title="Delete marking (Del / Alt+Click)" id="btn-delete-mark">
+                <a href="#"><img src="img/tools/blank.svg" style="background-image: url('img/properties/trash.svg');" alt="Delete"></a>
+            </li>
+            <li><button id="btn-deselect-mark" class="icon-btn-text danger" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; margin-left:6px; border-radius:999px; border:1px solid rgba(0, 0, 0, 0.08); font-size:13px; line-height:1;" title="Deselect (Esc)" aria-label="Deselect">✕</button></li>
+        </ul>
+        <ul class="label-row">
+            <li class="label-item">Label:</li>
+            <li class="input-group" title="LaTeX label, e.g. $p$. Every # is replaced by the running number (e.g. $Q_#$ or $Q_{+}[#]$); write \# for a literal #">
+                <input type="text" id="ui-mark-label" placeholder="$Q_#$" spellcheck="false">
+            </li>
+            <li class="input-group" title="Number used for # in the first copy (e.g. 0 gives Q_0, Q_1, ...)">
+                <label for="ui-mark-index-start">Start at:</label>
+                <input type="number" id="ui-mark-index-start" value="1" step="1">
+            </li>
+            <li class="input-group" title="Font size of this label (default: from the settings)">
+                <label for="ui-mark-label-size">Font:</label>
+                <select id="ui-mark-label-size">
+                    <option value="">default</option>
+                    <option value="tiny">\tiny</option>
+                    <option value="scriptsize">\scriptsize</option>
+                    <option value="footnotesize">\footnotesize</option>
+                    <option value="small">\small</option>
+                    <option value="normalsize">\normalsize</option>
+                    <option value="large">\large</option>
+                    <option value="Large">\Large</option>
+                    <option value="LARGE">\LARGE</option>
+                    <option value="huge">\huge</option>
+                    <option value="Huge">\Huge</option>
+                </select>
+            </li>
+            <li class="input-group" title="Direction of the label in degrees (empty = auto, left of the curve direction). You can also drag the label.">
+                <label for="ui-mark-label-angle">∠</label>
+                <input type="number" id="ui-mark-label-angle" placeholder="auto" step="15">
+            </li>
+            <li class="input-group" title="Extra label distance in pt">
+                <label for="ui-mark-label-dist">Dist:</label>
+                <input type="number" id="ui-mark-label-dist" placeholder="0" step="0.5" min="0">
+            </li>
+            <li class="input-group" title="Extra TikZ options for the label node, e.g. red, fill=white, inner sep=1pt, font=\bfseries">
+                <label for="ui-mark-label-opts">TikZ:</label>
+                <input type="text" id="ui-mark-label-opts" class="wide" placeholder="red, fill=white" spellcheck="false">
+            </li>
+        </ul>
+    </section>
+
+    <section class="toolbox top-toolbox" id="node-toolbox">
+        <ul>
+            <li class="label-item">Nodes:</li>
+            <li class="input-group"><span id="ui-node-count" class="info-text">0 found</span></li>
+            <li class="separator">Separator</li>
+            <li class="input-group"><label>Add as:</label></li>
+            <li class="button" title="Add nodes as dots" id="btn-node-as-dot"><a href="#"><img src="img/tools/blank.svg" style="background-image: url('img/tools/mark-dot.svg');" alt="Dot"></a></li>
+            <li class="button" title="Add nodes as labels only (no dot)" id="btn-node-as-label"><a href="#"><img src="img/tools/blank.svg" style="background-image: url('img/tools/mark-label.svg');" alt="Label only"></a></li>
+            <li class="input-group" title="Label for new nodes; # is replaced by a running number (e.g. $p_#$). Leave empty for no label.">
+                <label for="ui-node-label">Label:</label>
+                <input type="text" id="ui-node-label" placeholder="$p_#$" spellcheck="false">
+            </li>
+            <li class="input-group" title="First number for #">
+                <label for="ui-node-start">Start at:</label>
+                <input type="number" id="ui-node-start" value="1" step="1">
+            </li>
+            <li class="separator">Separator</li>
+            <li><button id="btn-mark-all-nodes" class="toolbar-text-btn" title="Mark every unmarked node, numbered left to right">Mark all</button></li>
+        </ul>
+    </section>
+
+    <section class="toolbox top-toolbox" id="select-toolbox">
+        <ul>
+            <li class="label-item">Selection:</li>
+            <li class="input-group"><span id="ui-select-count" class="info-text">Box or click curves</span></li>
+            <li class="separator">Separator</li>
+            <li class="input-group">
+                <button id="btn-sel-duplicate" class="toolbar-text-btn" title="Duplicate the selected curves in place, with their markings (Ctrl+D)">Duplicate</button>
+                <button id="btn-sel-copy" class="toolbar-text-btn" title="Copy the selected curves (Ctrl+C), e.g. to paste them into another tab">Copy</button>
+                <button id="btn-sel-paste" class="toolbar-text-btn" title="Paste copied curves into this tab (Ctrl+V)">Paste</button>
+            </li>
+            <li class="separator">Separator</li>
+            <li class="input-group">
+                <button id="btn-sel-delete" class="toolbar-text-btn danger-btn" title="Delete the selected curves (Del)">Delete</button>
+            </li>
+            <li class="separator">Separator</li>
+            <li class="input-group" title="Line width of all selected curves, in pt">
+                <label for="ui-sel-width">Thickness:</label>
+                <input type="number" id="ui-sel-width" step="0.1" min="0" style="width: 58px;">
+            </li>
+            <li class="input-group" title="Extra TikZ options of all selected curves, e.g. dashed, red, ->">
+                <label for="ui-sel-options">TikZ:</label>
+                <input type="text" id="ui-sel-options" spellcheck="false" style="width: 110px;">
+            </li>
+            <li><button id="btn-sel-clear" class="icon-btn-text danger" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; margin-left:6px; border-radius:999px; font-size:13px; line-height:1;" title="Deselect (Esc)" aria-label="Deselect">✕</button></li>
+        </ul>
+        <ul class="second-row">
+            <li class="input-group" title="Mirror at the horizontal line y = value (top and bottom swap); 0 is the x-axis">
+                <button id="btn-sel-mirror-y" class="toolbar-text-btn">Mirror &#x2195;</button>
+                <label for="ui-sel-mirror-y">at y =</label>
+                <input type="number" id="ui-sel-mirror-y" value="0" step="0.5">
+            </li>
+            <li class="input-group" title="Mirror at the vertical line x = value (left and right swap); 0 is the y-axis">
+                <button id="btn-sel-mirror-x" class="toolbar-text-btn">Mirror &#x2194;</button>
+                <label for="ui-sel-mirror-x">at x =</label>
+                <input type="number" id="ui-sel-mirror-x" value="0" step="0.5">
+            </li>
+            <li class="input-group" title="Rotate counterclockwise around the centre of the selection (snapped to the grid); negative values turn clockwise">
+                <button id="btn-sel-rotate" class="toolbar-text-btn">Rotate &#x27F2;</button>
+                <label for="ui-sel-rotate">by</label>
+                <input type="number" id="ui-sel-rotate" value="90" step="15">
+                <label for="ui-sel-rotate">°</label>
+            </li>
+            <li class="separator">Separator</li>
+            <li class="input-group" title="Move the selection by (dx, dy). Dragging a selected curve or the arrow keys move it in grid steps.">
+                <button id="btn-sel-move" class="toolbar-text-btn">Move</button>
+                <label for="ui-sel-dx">by dx =</label>
+                <input type="number" id="ui-sel-dx" value="1" step="0.5">
+                <label for="ui-sel-dy">dy =</label>
+                <input type="number" id="ui-sel-dy" value="0" step="0.5">
+            </li>
+        </ul>
+    </section>
+
+    <section class="toolbox top-toolbox" id="annot-toolbox">
+        <ul>
+            <li class="label-item" id="ui-annot-title">Text:</li>
+            <li class="input-group annot-text-only" title="LaTeX, e.g. $\cdots$, $\vdots$ or $r$">
+                <input type="text" id="ui-annot-text" spellcheck="false">
+            </li>
+            <li class="input-group" title="Font size (default: the label size of the picture)">
+                <label for="ui-annot-size">Font:</label>
+                <select id="ui-annot-size">
+                    <option value="">Default</option>
+                    <option value="tiny">\tiny</option>
+                    <option value="scriptsize">\scriptsize</option>
+                    <option value="footnotesize">\footnotesize</option>
+                    <option value="small">\small</option>
+                    <option value="normalsize">\normalsize</option>
+                    <option value="large">\large</option>
+                </select>
+            </li>
+            <li class="input-group annot-brace-only" title="Height of the brace in pt">
+                <label for="ui-annot-amp">Height:</label>
+                <input type="number" id="ui-annot-amp" value="4" step="0.5" min="1">
+            </li>
+            <li class="input-group annot-atlas-only"><div id="annot-atlas-rows"></div></li>
+            <li class="annot-atlas-only"><button id="btn-atlas-add" class="toolbar-text-btn" title="Add a row">+ Row</button></li>
+            <li class="annot-brace-only"><button id="btn-annot-flip" class="toolbar-text-btn" title="Point the brace to the other side">Flip</button></li>
+            <li class="separator">Separator</li>
+            <li><button id="btn-annot-delete" class="toolbar-text-btn danger-btn" title="Delete (Del)">Delete</button></li>
+            <li><button id="btn-annot-clear" class="icon-btn-text danger" style="display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; padding:0; margin-left:6px; border-radius:999px; font-size:13px; line-height:1;" title="Deselect (Esc)" aria-label="Deselect">✕</button></li>
+        </ul>
+    </section>
+
+    <button id="btn-library" class="glass-panel" title="Pictures" aria-label="Pictures"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="#444" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div id="tool-popup"></div>
+
     <section class="toolbox" id="toolbox">
         <ul>
-            <li class="button" title="Pan view"><a href="#" id="btn-mode-pan"><img src="img/tools/pan.svg" alt="Pan"></a></li>
-            <li class="button" title="Curve Tool (Draw curves)"><a href="#" id="btn-mode-edit"><img src="img/tools/line.svg" alt="Curve"></a></li>
+            <li class="button" title="Hand tool (H): move the view"><a href="#" id="btn-mode-pan"><img src="img/tools/pan.svg" alt="Hand"></a></li>
+            <li class="button" title="Curve tool (C): click to add points, double-click or Enter to end the curve"><a href="#" id="btn-mode-edit"><img src="img/tools/line.svg" alt="Curve"></a></li>
+            <li class="button group-button" title="Dot, tick, label and node tools"><a href="#" data-group="marks"><img src="img/tools/mark-dot.svg" alt="Markings"></a></li>
+            <li class="button" data-group="marks" title="Dot tool (D): click a curve to mark a point"><a href="#" id="btn-mode-dot"><img src="img/tools/mark-dot.svg" alt="Dot"></a></li>
+            <li class="button" data-group="marks" title="Tick tool (K): click a curve to add a perpendicular tick"><a href="#" id="btn-mode-tick"><img src="img/tools/mark-tick.svg" alt="Tick"></a></li>
+            <li class="button" data-group="marks" title="Label tool (L): click a curve to attach a label"><a href="#" id="btn-mode-label"><img src="img/tools/mark-label.svg" alt="Label"></a></li>
+            <li class="button" data-group="marks" title="Node tool (N): shows all crossings, click one to mark it"><a href="#" id="btn-mode-node"><img src="img/tools/mark-node.svg" alt="Node"></a></li>
+            <li class="button" title="Select tool (S): drag a box around curves, or click them, then copy, mirror or move them"><a href="#" id="btn-mode-select"><img src="img/tools/select.svg" alt="Select"></a></li>
+            <li class="button group-button" title="Text, brace and atlas tools"><a href="#" data-group="annotate"><img src="img/tools/text.svg" alt="Annotations"></a></li>
+            <li class="button" data-group="annotate" title="Text tool (T): click to place free text such as \cdots"><a href="#" id="btn-mode-text"><img src="img/tools/text.svg" alt="Text"></a></li>
+            <li class="button" data-group="annotate" title="Brace tool (B): drag from one end to the other"><a href="#" id="btn-mode-brace"><img src="img/tools/brace.svg" alt="Brace"></a></li>
+            <li class="button" data-group="annotate" title="Atlas tool (A): click to place a small key of line widths and what they mean"><a href="#" id="btn-mode-atlas"><img src="img/tools/atlas.svg" alt="Atlas"></a></li>
             <li class="separator">Separator</li>
-            <li class="button" title="Undo"><a href="#" id="btn-undo"><img src="img/tools/undo.svg" alt="Undo"></a></li>
-            <li class="button" title="Redo"><a href="#" id="btn-redo"><img src="img/tools/redo.svg" alt="Redo"></a></li>
+            <li class="button" data-group="more" title="Grid snap on or off (G). Hold Ctrl to ignore it for one action."><a href="#" id="btn-toggle-snap" class="active-mode"><img src="img/tools/snap.svg" alt="Grid snap"></a></li>
             <li class="separator">Separator</li>
-            <li class="button" title="Open Code"><a href="#" id="btn-open-code"><img src="img/tools/code.svg" alt="Code"></a></li>
-            <li class="button" title="Copy Diagram Permalink"><a href="#" id="btn-copy-link"><img src="img/tools/link.svg" alt="Link"></a></li>
+            <li class="button" title="Undo (Ctrl+Z)"><a href="#" id="btn-undo"><img src="img/tools/undo.svg" alt="Undo"></a></li>
+            <li class="button" title="Redo (Ctrl+Y)"><a href="#" id="btn-redo"><img src="img/tools/redo.svg" alt="Redo"></a></li>
             <li class="separator">Separator</li>
-            <li class="button" title="GitHub Repository"><a href="https://github.com/max-schwegele/hobby-editor" target="_blank"><img src="img/tools/about.svg" alt="GitHub"></a></li>
+            <li class="button" data-group="more" title="Show the TikZ code of this picture"><a href="#" id="btn-open-code"><img src="img/tools/code.svg" alt="Code"></a></li>
+            <li class="button" data-group="more" title="Copy a link to this library"><a href="#" id="btn-copy-link"><img src="img/tools/link.svg" alt="Link"></a></li>
+            <li class="separator">Separator</li>
+            <li class="button" data-group="more" title="GitHub Repository"><a href="https://github.com/max-schwegele/hobby-editor" target="_blank"><img src="img/tools/about.svg" alt="GitHub"></a></li>
+            <li class="button group-button" title="Grid snap, code, link"><a href="#" data-group="more" class="more-tools"><span>&#8943;</span></a></li>
         </ul>
     </section>
 
@@ -152,17 +374,22 @@
         <div class="separator-horizontal"></div>
         <button id="btn-zoom-out" title="Zoom out">-</button>
         <div class="separator-horizontal"></div>
-        <button id="btn-focus" title="Center view">⌖</button>
+        <button id="btn-focus" title="Center the view (F)" aria-label="Center the view"><svg width="18" height="18" viewBox="0 0 18 18" style="display:block;margin:auto"><circle cx="9" cy="9" r="5" fill="none" stroke="#444" stroke-width="1.5"/><circle cx="9" cy="9" r="1.5" fill="#444"/><path d="M9 1v4M9 13v4M1 9h4M13 9h4" stroke="#444" stroke-width="1.5"/></svg></button>
     </div>
 
     <section id="modal-overlay">
         <section class="modal-box code-box">
             <textarea id="latex-io" spellcheck="false"></textarea>
 
+            <div id="parse-warning" style="display:none; background:#5c2a2a; color:#fff; padding:.6rem .8rem; margin-top:.5rem; border-radius:4px; font-size:14px; line-height:1.4;">
+                <span id="parse-warning-text"></span>
+                <div style="margin-top:.5rem; display:flex; gap:.5rem;"><button id="btn-parse-anyway" class="parse-warning-btn">Import the rest</button><button id="btn-parse-cancel" class="parse-warning-btn">Keep editing</button></div>
+            </div>
+
             <ul class="buttons">
                 <li><button id="btn-copy-code">Copy</button></li>
                 <li class="separator"></li>
-                <li><button id="btn-import">Parse</button></li>
+                <li><button id="btn-import" title="Replace the current picture with this code">Import</button></li>
                 <li><button id="btn-close-code">Close</button></li>
             </ul>
         </section>
@@ -181,11 +408,43 @@
         </section>
     </section>
 
+    <section id="recover-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.6); z-index: 9999; justify-content: center; align-items: center;">
+        <section class="modal-box code-box" style="height: auto; min-height: 150px; padding: 24px; width: 560px; max-width: 90vw; background: #2b2b2b; border-radius: 8px; box-shadow: 0 5px 20px rgba(0, 0, 0, .5);">
+            <p style="margin-bottom: 1rem; color: #e0e0e0; font-size: 1.05rem;">Open an autosaved library. The library that is open now stays available here.</p>
+            <div id="recover-list" style="color: #e0e0e0; margin-bottom: 1rem;"></div>
+            <ul class="buttons" style="justify-content: center;"><li><button id="btn-recover-cancel">Cancel</button></li></ul>
+        </section>
+    </section>
+
+    <section id="app-dialog-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.6); z-index: 10000; justify-content: center; align-items: center;">
+        <section class="modal-box code-box" style="height: auto; padding: 24px; width: 420px; max-width: 90vw; background: #2b2b2b; border-radius: 8px; box-shadow: 0 5px 20px rgba(0, 0, 0, .5);">
+            <p id="app-dialog-text" style="color: #e0e0e0; font-size: 1.05rem; margin-bottom: 1rem; line-height: 1.4;"></p>
+            <input id="app-dialog-input" type="text" spellcheck="false" style="display: none; width: 100%; box-sizing: border-box; padding: 6px 8px; margin-bottom: 1rem; background: #1a1a1a; color: #fff; border: 1px solid #555; border-radius: 4px; font-size: 14px;">
+            <ul class="buttons" style="justify-content: flex-end;"><li><button id="app-dialog-cancel">Cancel</button></li><li><button id="app-dialog-ok">OK</button></li></ul>
+        </section>
+    </section>
+
+    <div id="tool-hint"></div>
+
     <div id="point-coordinates-display" class="glass-panel status-pill hidden">
         <span id="ui-point-coords"></span>
     </div>
 
-    <script type="module" src="js/app.js"></script>
+    <!-- MathJax typesets label previews like LaTeX (TeX layout and fonts); without it a simple preview is used -->
+    <script>
+        window.MathJax = {
+            svg: { fontCache: 'none' },
+            startup: {
+                typeset: false,
+                ready() {
+                    MathJax.startup.defaultReady();
+                    MathJax.startup.promise.then(() => window.dispatchEvent(new Event('mathjax-ready')));
+                }
+            }
+        };
+    </script>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+    <script type="module" src="js/app.js?v=2026-11-30a"></script>
 
     <script>
         document.getElementById('btn-open-code').addEventListener('click', (e) => {
@@ -193,9 +452,6 @@
             document.getElementById('modal-overlay').classList.add('show');
         });
         document.getElementById('btn-close-code').addEventListener('click', () => {
-            document.getElementById('modal-overlay').classList.remove('show');
-        });
-        document.getElementById('btn-import').addEventListener('click', () => {
             document.getElementById('modal-overlay').classList.remove('show');
         });
 
