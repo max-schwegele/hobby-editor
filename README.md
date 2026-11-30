@@ -2,7 +2,7 @@
 
 A visual editor for smooth curves in TikZ, drawn with [Hobby's algorithm](https://ctan.org/pkg/hobby).
 
-I built it to draw **semistable and stable curves with marked points**, as they appear in the study of moduli spaces of curves. A component is a smooth curve whose line width shows its genus, the nodes are the points where components cross, and the marked points are dots or ticks with labels. The editor finds the nodes and keeps markings on their curves while you reshape them. It can be used for any other picture made of smooth curves as well.
+I built it to draw **semistable and stable curves with marked points**, as they appear in the study of moduli spaces of curves. A component is a smooth curve whose line width shows its genus, the nodes are the points where components cross, and the marked points are dots or ticks with labels. The editor finds the nodes and keeps markings on their curves while you reshape them. It can be used for any other picture made of smooth curves as well. For the dual graphs of such curves there is a sister project, the [Dual Graph Editor](https://github.com/max-schwegele/dual-graph-editor).
 
 ![The editor with the gallery below open](img/screenshot.png)
 
